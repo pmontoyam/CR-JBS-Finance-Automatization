@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centro de Búsqueda Bancaria · JLL Finance</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#f6f4ef; --ink:#1a1714; --ink-soft:#5c544b; --line:#d9d3c7;
+    --accent:#b8232f; --credit:#1f6f3d; --debit:#9a3030; --panel:#fffdf8;
+    --warn:#c97a16; --field:#ffffff; --soft-bg:#faf8f3;
+  }
+  [data-theme="dark"]{
+    --paper:#15191e; --ink:#e6e3dd; --ink-soft:#9aa3ad; --line:#2d343d;
+    --accent:#ff6b74; --credit:#5bc488; --debit:#e88; --panel:#1b2026;
+    --warn:#e0a648; --field:#222831; --soft-bg:#1f252c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);
+    font-family:'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:1.45}
+  .mono{font-family:'SF Mono','Consolas','Liberation Mono',monospace}
+
+  header{border-bottom:2px solid var(--ink);padding:14px 28px;display:flex;
+    align-items:center;gap:16px;background:var(--panel)}
+  header .mark{font-weight:800;letter-spacing:-0.5px;font-size:20px;color:var(--accent)}
+  header h1{font-size:15px;font-weight:600}
+  header .spacer{margin-left:auto}
+  header .user{font-size:12px;color:var(--ink-soft)}
+  header .user b{color:var(--ink)}
+  .linkbtn{background:none;border:none;color:var(--accent);cursor:pointer;
+    font-size:12px;font-family:inherit;text-decoration:underline;margin-left:14px}
+
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel);padding:0 28px}
+  .tab{padding:12px 20px;cursor:pointer;font-size:13px;border-bottom:2px solid transparent;
+    color:var(--ink-soft);letter-spacing:0.3px}
+  .tab.active{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+  /* visibilidad por rol: ocultas por defecto, se muestran segun clases en body */
+  .admin-only,.role-tesoreria,.role-client_finance,.role-r2r,.role-o2c_india,.role-cashapp,.role-files{display:none}
+  body.is-admin .tab.admin-only{display:block}
+  body.is-admin .drop.admin-only,body.role-tesoreria .drop.admin-only{display:block}
+  body.is-admin .tab.role-files,body.role-tesoreria .tab.role-files{display:block}
+  body.is-admin .tab.role-cashapp,
+  body.role-client_finance .tab.role-cashapp,
+  body.role-r2r .tab.role-cashapp,
+  body.role-o2c_india .tab.role-cashapp{display:block}
+  /* botones de accion segun rol */
+  body.is-admin .role-client_finance,body.role-client_finance .role-client_finance{display:inline-block}
+  body.is-admin .role-r2r,body.role-r2r .role-r2r{display:inline-block}
+  body.is-admin .role-o2c_india,body.role-o2c_india .role-o2c_india{display:inline-block}
+  .role-badge{font-size:9px;background:var(--ink-soft);color:#fff;padding:1px 6px;
+    margin-left:4px;letter-spacing:0.5px;border-radius:2px}
+  .state-tag{font-size:10px;padding:2px 8px;letter-spacing:0.5px;border-radius:2px;font-weight:600}
+  .state-draft{background:#e8e3d8;color:#5c544b}
+  .state-review{background:#fde7c2;color:#8a5a12}
+  .state-approved{background:#cde9d6;color:#1f6f3d}
+  .state-rejected{background:#f3d2d2;color:#9a3030}
+  .state-processed{background:#d0e0f0;color:#2a5a8a}
+
+  .ca-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+  .ca-filters{display:flex;gap:6px;flex-wrap:wrap}
+  .ca-chip{padding:6px 12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;
+    font-size:12px;border-radius:3px}
+  .ca-chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .ca-chip b{margin-left:4px}
+  .fm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .fm-grid .full{grid-column:1/-1}
+  .fm-grid label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.7px;
+    color:var(--ink-soft);margin-bottom:3px}
+  .fm-grid input,.fm-grid select,.fm-grid textarea{width:100%;padding:7px 9px;border:1px solid var(--line);
+    background:var(--field);font-size:13px;font-family:inherit;color:var(--ink)}
+  .fm-section{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+  .fm-section h4{font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft);margin-bottom:8px}
+  .line-row{display:grid;gap:6px;margin-bottom:6px;align-items:center}
+  .line-row input,.line-row select{padding:6px 8px;border:1px solid var(--line);font-size:12px;font-family:inherit}
+  .snap-box{background:var(--soft-bg);border:1px solid var(--line);padding:10px 12px;font-size:12px;
+    margin-bottom:14px;line-height:1.7}
+  .snap-box b{color:var(--ink)}
+
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 28px}
+  .page{display:none} .page.active{display:block}
+
+  .stats{display:flex;border:1px solid var(--line);background:var(--panel);margin-bottom:20px}
+  .stat{flex:1;padding:13px 18px;border-right:1px solid var(--line)}
+  .stat:last-child{border-right:none}
+  .stat .n{font-size:24px;font-weight:700;font-family:'SF Mono',monospace}
+  .stat .l{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--ink-soft);margin-top:2px}
+  .stat.warn .n{color:var(--warn)}
+
+  .drop{border:1.5px dashed var(--line);background:var(--panel);padding:22px;
+    text-align:center;cursor:pointer;transition:.15s;margin-bottom:12px}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--soft-bg)}
+  .drop strong{color:var(--accent)} .drop .hint{color:var(--ink-soft);font-size:12px;margin-top:6px}
+  #fileInput{display:none}
+  /* adjuntos del cash app (Fase 1) */
+  .att-drop{border:1.5px dashed var(--line);background:var(--soft-bg);border-radius:8px;
+    padding:18px;text-align:center;cursor:pointer;transition:.15s;margin-bottom:10px}
+  .att-drop:hover,.att-drop.over{border-color:var(--accent);background:var(--field)}
+  .att-drop .att-ico{font-size:24px;display:block;margin-bottom:6px}
+  .att-drop .att-link{color:var(--accent);font-weight:600}
+  .att-drop .att-hint{color:var(--ink-soft);font-size:11px;margin-top:4px}
+  .att-list{display:flex;flex-direction:column;gap:6px}
+  .att-empty{color:var(--ink-soft);font-size:12px;font-style:italic}
+  .att-item{display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--line);
+    border-radius:7px;background:var(--field);font-size:13px}
+  .att-item .att-ico-sm{font-size:16px}
+  .att-item .att-name{color:var(--accent);text-decoration:none;flex:1;font-weight:500}
+  .att-item .att-name:hover{text-decoration:underline}
+  .att-item .att-size{color:var(--ink-soft);font-size:11px}
+  .att-item .att-del{cursor:pointer;color:var(--ink-soft);padding:2px 6px;border-radius:4px}
+  .att-item .att-del:hover{background:var(--accent);color:#fff}
+  .ca-link{cursor:pointer} .ca-link:hover{filter:brightness(.92);text-decoration:underline}
+  /* historial de cambios */
+  .hist-list{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--line);margin-left:6px}
+  .hist-item{display:flex;gap:10px;padding:0 0 14px 14px;position:relative}
+  .hist-dot{position:absolute;left:-7px;top:3px;width:10px;height:10px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--panel)}
+  .hist-body{font-size:13px}
+  .hist-det{color:var(--ink-soft);font-size:12px;margin-top:2px}
+  .hist-ts{color:var(--ink-soft);font-size:11px;margin-top:2px;font-family:'SF Mono','Consolas',monospace}
+  /* barra de carga masiva */
+  .bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;margin-bottom:8px}
+  .bulk-bar .bulk-label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-soft);font-weight:600}
+  .bulk-bar .btn{text-decoration:none}
+  /* reportes */
+  .rep-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .rep-card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--panel)}
+  .rep-card .v{font-size:24px;font-weight:700;color:var(--ink)}
+  .rep-card .l{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);margin-top:3px}
+  .rep-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .rep-box{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel)}
+  .rep-box h4{font-size:13px;margin-bottom:10px;color:var(--ink)}
+  .rep-box canvas{max-height:240px}
+  .rep-canvas{min-height:230px;position:relative}
+  .mini-bars{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+  .mb-row{display:grid;grid-template-columns:130px 1fr 110px;align-items:center;gap:10px;font-size:12px}
+  .mb-lbl{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mb-track{background:var(--soft-bg);border:1px solid var(--line);border-radius:4px;height:16px;overflow:hidden}
+  .mb-fill{height:100%;border-radius:3px 0 0 3px;transition:width .3s}
+  .mb-val{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+  /* notificaciones */
+  .notif-wrap{position:relative;display:inline-block}
+  .notif-badge{position:absolute;top:-6px;right:-6px;background:var(--accent);color:#fff;
+    font-size:9px;font-weight:700;border-radius:9px;padding:1px 5px;min-width:15px;text-align:center}
+  .notif-panel{position:absolute;top:30px;right:0;width:340px;max-height:420px;overflow:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 12px 40px rgba(0,0,0,.22);z-index:900;padding:6px}
+  .notif-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+  .notif-head b{font-size:13px}
+  .notif-item{padding:10px 12px;border-radius:7px;cursor:pointer;font-size:12.5px;border-bottom:1px solid var(--line)}
+  .notif-item:hover{background:var(--soft-bg)}
+  .notif-item.unread{background:rgba(227,6,19,.05)}
+  .notif-item .nt{font-weight:600;color:var(--ink)}
+  .notif-item .nb{color:var(--ink-soft);margin-top:2px}
+  .notif-item .nts{color:var(--ink-soft);font-size:10px;margin-top:3px;font-family:monospace}
+  .notif-empty{padding:20px;text-align:center;color:var(--ink-soft);font-size:12px}
+  /* bandeja */
+  .inbox-sec{border:1px solid var(--line);border-radius:9px;margin-bottom:14px;overflow:hidden}
+  .inbox-sec-head{padding:12px 16px;background:var(--soft-bg);display:flex;align-items:center;gap:10px}
+  .inbox-sec-head .role-chip{font-size:10px;text-transform:uppercase;letter-spacing:.5px;background:var(--ink);color:#fff;padding:2px 8px;border-radius:10px}
+  .inbox-sec-head .ttl{font-weight:600;font-size:14px}
+  .inbox-sec-head .cnt{margin-left:auto;font-size:20px;font-weight:700;color:var(--accent)}
+  .inbox-sec-body{padding:6px 16px 12px}
+  .inbox-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
+  .inbox-row:last-child{border-bottom:none}
+  .inbox-row:hover{color:var(--accent)}
+  /* kanban tickets */
+  .kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kan-col{background:var(--soft-bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:120px}
+  .kan-col.over{border-color:var(--accent);background:var(--field)}
+  .kan-col h5{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);padding:4px 6px;margin-bottom:6px;display:flex;justify-content:space-between}
+  .kan-card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px;margin-bottom:8px;cursor:pointer;font-size:13px}
+  .kan-card:hover{border-color:var(--accent)}
+  .kan-card .kc-title{font-weight:600;color:var(--ink);margin-bottom:4px}
+  .kan-card .kc-meta{font-size:11px;color:var(--ink-soft);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .prio{font-size:10px;font-weight:700;padding:1px 6px;border-radius:9px;text-transform:uppercase}
+  .prio.low{background:#e8e3d8;color:#5c544b} .prio.medium{background:#cfe3f5;color:#2f6fb0}
+  .prio.high{background:#f7e2c4;color:#b06a00} .prio.urgent{background:#f3c9cc;color:#b8232f}
+  @media(max-width:900px){.kanban{grid-template-columns:1fr 1fr}}
+  /* chat de ticket */
+  .chat-thread{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto;padding:4px}
+  .chat-msg{padding:8px 11px;border-radius:8px;background:var(--soft-bg);font-size:13px}
+  .chat-msg .cm-head{font-size:11px;color:var(--ink-soft);margin-bottom:2px}
+  .chat-msg.mine{background:rgba(227,6,19,.07)}
+  .rep-wide{grid-column:1 / -1}
+  @media(max-width:900px){.rep-grid{grid-template-columns:1fr}}
+  .uplog{font-size:12px;margin-bottom:20px}
+  .uplog .row{padding:6px 10px;border-left:3px solid var(--line);background:var(--panel);margin-bottom:4px}
+  .uplog .ok{border-color:var(--credit)} .uplog .err{border-color:var(--accent)} .uplog .dup{color:var(--warn)}
+
+  .filters{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;
+    background:var(--panel);border:1px solid var(--line);padding:14px;margin-bottom:16px}
+  .filters label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft);margin-bottom:3px}
+  .filters input,.filters select{width:100%;padding:6px 8px;border:1px solid var(--line);background:var(--field);font-size:13px;font-family:inherit;color:var(--ink)}
+  .filters .actions{grid-column:1/-1;display:flex;gap:10px;margin-top:4px}
+  button.btn{font-family:inherit;font-size:13px;padding:8px 18px;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:#fff;letter-spacing:0.3px}
+  button.btn.ghost{background:transparent;color:var(--ink)} button.btn:hover{opacity:.85}
+  button.btn.sm{padding:5px 12px;font-size:12px}
+
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+  th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft);padding:9px 10px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:hover td{background:#fbf9f4}
+  .amt{font-family:'SF Mono',monospace;text-align:right;white-space:nowrap}
+  .credit{color:var(--credit)} .debit{color:var(--debit)}
+  .bank-tag{font-size:10px;font-weight:700;letter-spacing:0.5px;padding:2px 6px;background:var(--ink);color:#fff}
+  .dupflag{font-size:9px;background:var(--warn);color:#fff;padding:1px 5px;margin-left:6px;letter-spacing:0.5px}
+  .ev{font-size:11px;color:var(--accent);cursor:pointer;text-decoration:underline;white-space:nowrap}
+  .ev+.ev{margin-left:8px}
+  .empty{text-align:center;color:var(--ink-soft);padding:44px}
+
+  tr.colfilter th{padding:5px 8px;border-bottom:1px solid var(--line)}
+  tr.colfilter input{width:100%;padding:4px 6px;border:1px solid var(--line);background:var(--field);font-size:11px;font-family:inherit}
+  tr.colfilter .rng{display:flex;gap:3px} tr.colfilter .rng input{width:50%}
+
+  .modal{position:fixed;inset:0;background:rgba(20,18,15,.7);display:none;align-items:center;justify-content:center;padding:30px;z-index:50}
+  .modal.show{display:flex}
+  .modal .box{background:var(--panel);max-width:90vw;max-height:90vh;overflow:auto;border:2px solid var(--ink)}
+  .modal .box img{display:block;max-width:100%}
+  .modal .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+  .modal .bar b{font-size:13px} .modal .bar span{cursor:pointer;font-size:18px;color:var(--ink-soft)}
+
+  .dash-controls{display:flex;gap:12px;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap}
+  .dash-controls .fld{display:flex;flex-direction:column}
+  .dash-controls label{font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft);margin-bottom:3px}
+  .dash-controls select,.dash-controls input{padding:6px 8px;border:1px solid var(--line);background:var(--field);font-size:13px;font-family:inherit;color:var(--ink)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+  .dcard{background:var(--panel);border:1px solid var(--line);padding:16px}
+  .dcard .n{font-size:22px;font-weight:700;font-family:'SF Mono',monospace}
+  .dcard .l{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--ink-soft)}
+  .dcard.cr .n{color:var(--credit)} .dcard.db .n{color:var(--debit)}
+  .chartbox{background:var(--panel);border:1px solid var(--line);padding:16px;margin-bottom:18px}
+  .chartbox h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--ink-soft);margin-bottom:12px}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+  .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:18px}
+  .panel h2{font-size:14px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .panel h2 .note{font-size:11px;color:var(--ink-soft);font-weight:400;text-transform:none;letter-spacing:0}
+  .row-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .row-form input,.row-form select{padding:6px 8px;border:1px solid var(--line);background:var(--field);font-size:13px;font-family:inherit}
+  .ulist{font-size:13px}
+  .uitem{padding:10px;border:1px solid var(--line);margin-bottom:8px;background:var(--panel)}
+  .uitem .top{display:flex;align-items:center;gap:8px}
+  .uitem .name{font-weight:600}
+  .uitem .tag{font-size:9px;background:var(--accent);color:#fff;padding:1px 5px;letter-spacing:0.5px}
+  .uitem .meta{color:var(--ink-soft);font-size:11px;margin-left:auto}
+  .uitem .acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .assign-editor{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+  .assign-row{display:grid;grid-template-columns:110px 1fr auto;gap:6px;margin-bottom:6px}
+  .assign-row select,.assign-row input{padding:5px 7px;border:1px solid var(--line);font-size:12px;font-family:inherit}
+  .chip{display:inline-block;background:#efe9dd;padding:2px 8px;margin:2px;font-size:11px;border:1px solid var(--line)}
+  .x{cursor:pointer;color:var(--accent);margin-left:5px;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <span class="mark">JLL</span>
+  <h1 data-i18n="app_title">Centro de Búsqueda Bancaria</h1>
+  <div class="spacer"></div>
+  <button class="linkbtn" id="themeBtn" onclick="toggleTheme()" title="Modo claro/oscuro">🌙</button>
+  <div class="notif-wrap">
+    <button class="linkbtn" id="notifBtn" onclick="toggleNotifs()" title="Notificaciones">🔔<span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
+    <div id="notifPanel" class="notif-panel" style="display:none"></div>
+  </div>
+  <select id="langSel" onchange="setLang(this.value)" class="linkbtn" style="padding:4px 6px">
+    <option value="es">ES</option>
+    <option value="en">EN</option>
+  </select>
+  <span class="user">Sesión: <b id="who">—</b></span>
+  <button class="linkbtn" onclick="changePw()" data-i18n="change_pw">Cambiar contraseña</button>
+  <button class="linkbtn" onclick="logout()" data-i18n="logout">Salir</button>
+</header>
+<script>
+// tema e idioma se aplican apenas carga, antes del resto
+(function(){
+  var t = localStorage.getItem('bc_theme') || 'light';
+  if(t==='dark') document.documentElement.setAttribute('data-theme','dark');
+})();
+</script>
+
+<div class="tabs">
+  <div class="tab active" data-tab="search" data-i18n="tab_search" onclick="showTab('search')">Búsqueda</div>
+  <div class="tab role-cashapp" data-tab="inbox" data-i18n="tab_inbox" onclick="showTab('inbox')">Mi bandeja</div>
+  <div class="tab" data-tab="dashboard" data-i18n="tab_dashboard" onclick="showTab('dashboard')">Dashboard</div>
+  <div class="tab" data-tab="reports" data-i18n="tab_reports" onclick="showTab('reports')">Reportes</div>
+  <div class="tab role-cashapp" data-tab="cashapp" data-i18n="tab_cashapp" onclick="showTab('cashapp')">Cash Application</div>
+  <div class="tab role-cashapp" data-tab="tracking" data-i18n="tab_tracking" onclick="showTab('tracking')" style="display:none">Seguimiento</div>
+  <div class="tab admin-only" data-tab="accounts" data-i18n="tab_accounts" onclick="showTab('accounts')">Cuentas Bancarias</div>
+  <div class="tab admin-only" data-tab="withholdings" data-i18n="tab_withholdings" onclick="showTab('withholdings')">Retenciones</div>
+  <div class="tab role-files" data-tab="files" data-i18n="tab_files" onclick="showTab('files')">Archivos</div>
+  <div class="tab" data-tab="audit" data-i18n="tab_audit" onclick="showTab('audit')">Auditoría</div>
+  <div class="tab" data-tab="tickets" data-i18n="tab_tickets" onclick="showTab('tickets')">Soporte</div>
+  <div class="tab admin-only" data-tab="admin" data-i18n="tab_admin" onclick="showTab('admin')">Administración</div>
+</div>
+
+<div class="wrap">
+
+  <div class="page active" id="page-search">
+    <div class="stats" id="stats"></div>
+
+    <div class="drop admin-only" id="drop">
+      Arrastra aquí los extractos, o <strong>haz clic para elegir archivos</strong>
+      <input type="file" id="fileInput" multiple accept=".pdf,.xlsx,.xls,.csv">
+      <div class="hint">PDF (Galicia, HSBC, Scotia, Citibank) · Excel (BOFA/Corporate)</div>
+    </div>
+    <div class="uplog" id="uplog"></div>
+
+    <div class="filters">
+      <div><label data-i18n="f_bank">Banco</label><select id="f_bank"><option value="">Todos</option></select></div>
+      <div><label data-i18n="f_account">Cuenta</label><input id="f_account" placeholder="nº cuenta"></div>
+      <div><label data-i18n="f_currency">Moneda</label><select id="f_currency"><option value="">Todas</option></select></div>
+      <div><label data-i18n="f_country">País</label><select id="f_country" onchange="doSearch()"><option value="">Todos</option></select></div>
+      <div><label data-i18n="f_custom_bank">Custom Bank Name</label><select id="f_custom_bank" onchange="doSearch()"><option value="">Todos</option></select></div>
+      <div><label data-i18n="f_cashstate">Estado Cash App</label><select id="f_cashstate" onchange="doSearch()">
+        <option value="">Todos</option>
+        <option value="none">Sin cash app</option>
+        <option value="draft">Borrador</option>
+        <option value="review">Por revisar</option>
+        <option value="approved">Aprobado</option>
+        <option value="rejected">Rechazado</option>
+        <option value="processed">Procesado</option>
+      </select></div>
+      <div><label data-i18n="f_type">Tipo</label><select id="f_type">
+        <option value="">Débito y crédito</option>
+        <option value="debit">Solo débitos</option>
+        <option value="credit">Solo créditos</option>
+      </select></div>
+      <div><label data-i18n="f_from">Desde</label><input id="f_from" type="date"></div>
+      <div><label data-i18n="f_to">Hasta</label><input id="f_to" type="date"></div>
+      <div><label data-i18n="f_text">Texto / contraparte</label><input id="f_text" placeholder="buscar en descripción"></div>
+      <div><label data-i18n="f_amin">Monto mín.</label><input id="f_min" type="number" step="0.01"></div>
+      <div><label data-i18n="f_amax">Monto máx.</label><input id="f_max" type="number" step="0.01"></div>
+      <div><label data-i18n="f_group">Grupo de cuentas</label><select id="f_group" onchange="doSearch()"><option value="">Todas mis cuentas</option></select></div>
+      <div><label data-i18n="f_tracking">Estado seguimiento</label><select id="f_tracking" onchange="doSearch()">
+        <option value="">Todos</option>
+      </select></div>
+      <div><label data-i18n="f_dup">Duplicados</label><select id="f_dup">
+        <option value="">Todos</option><option value="1">Solo duplicados</option>
+      </select></div>
+      <div class="actions">
+        <button class="btn" onclick="doSearch()" data-i18n="btn_search">Buscar</button>
+        <button class="btn ghost" onclick="clearFilters()" data-i18n="btn_clear">Limpiar</button>
+        <button class="btn ghost" onclick="exportCsv()" data-i18n="btn_export">Exportar CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th data-i18n="col_bank">Banco</th><th data-i18n="col_date">Fecha</th><th data-i18n="col_desc">Descripción</th><th data-i18n="col_account">Cuenta</th>
+          <th data-i18n="col_country">País</th><th data-i18n="col_currency">Moneda</th><th data-i18n="col_custom">Custom Bank</th>
+          <th class="amt" data-i18n="col_debit">Débito</th><th class="amt" data-i18n="col_credit">Crédito</th><th data-i18n="col_evidence">Comprobante</th><th data-i18n="col_cashapp">Cash App / Estado</th>
+        </tr>
+        <tr class="colfilter">
+          <th><input id="c_bank" placeholder="filtrar" oninput="debouncedSearch()"></th>
+          <th><div class="rng">
+            <input id="c_from" type="date" title="desde" onchange="doSearch()">
+            <input id="c_to" type="date" title="hasta" onchange="doSearch()">
+          </div></th>
+          <th><input id="c_desc" placeholder="filtrar texto" oninput="debouncedSearch()"></th>
+          <th><input id="c_acct" placeholder="filtrar" oninput="debouncedSearch()"></th>
+          <th></th><th></th><th></th>
+          <th><div class="rng">
+            <input id="c_dmin" type="number" placeholder="mín" oninput="debouncedSearch()">
+            <input id="c_dmax" type="number" placeholder="máx" oninput="debouncedSearch()">
+          </div></th>
+          <th><div class="rng">
+            <input id="c_cmin" type="number" placeholder="mín" oninput="debouncedSearch()">
+            <input id="c_cmax" type="number" placeholder="máx" oninput="debouncedSearch()">
+          </div></th>
+          <th></th><th></th>
+        </tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="11" class="empty">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- ===================== MI BANDEJA ===================== -->
+  <div class="page" id="page-inbox">
+    <div class="panel">
+      <h2>Mi bandeja de trabajo <span class="note">— lo que te toca según tu rol</span></h2>
+      <div id="inbox_body"><div class="notif-empty">Cargando…</div></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-dashboard">
+    <div class="dash-controls">
+      <div class="fld"><label>Grupo / vista</label>
+        <select id="d_group" onchange="loadDashboard()"><option value="">Todas mis cuentas</option></select>
+      </div>
+      <div class="fld"><label>Cuenta específica</label>
+        <select id="d_account" onchange="loadDashboard()"><option value="">— todas —</option></select>
+      </div>
+      <div class="fld"><label>Desde</label><input id="d_from" type="date" onchange="loadDashboard()"></div>
+      <div class="fld"><label>Hasta</label><input id="d_to" type="date" onchange="loadDashboard()"></div>
+    </div>
+
+    <div class="cards">
+      <div class="dcard"><div class="n" id="d_count">—</div><div class="l">Movimientos</div></div>
+      <div class="dcard db"><div class="n" id="d_debit">—</div><div class="l">Total débitos</div></div>
+      <div class="dcard cr"><div class="n" id="d_credit">—</div><div class="l">Total créditos</div></div>
+    </div>
+
+    <div class="chartbox">
+      <h3>Movimientos por fecha</h3>
+      <canvas id="chartDate" height="90"></canvas>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chartbox"><h3>Por banco</h3><canvas id="chartBank" height="160"></canvas></div>
+      <div class="chartbox"><h3>Por moneda</h3><canvas id="chartCurrency" height="160"></canvas></div>
+    </div>
+
+    <div class="chartbox">
+      <h3>Detalle por cuenta</h3>
+      <table>
+        <thead><tr><th>Cuenta</th><th>Moneda</th><th class="amt">Movimientos</th>
+          <th class="amt">Total débitos</th><th class="amt">Total créditos</th></tr></thead>
+        <tbody id="d_byaccount"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== REPORTES ===================== -->
+  <div class="page" id="page-reports">
+    <div class="panel">
+      <h2>Reportes y seguimiento <span class="note">— gráficos y tablas; usa los filtros para acotar</span></h2>
+      <div class="ca-toolbar" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div class="fld"><label>Desde</label><input id="r_from" type="date" onchange="loadReports()"></div>
+        <div class="fld"><label>Hasta</label><input id="r_to" type="date" onchange="loadReports()"></div>
+        <div class="fld"><label>País</label><select id="r_country" onchange="loadReports()"><option value="">Todos</option></select></div>
+        <div class="fld"><label>Banco</label><select id="r_bank" onchange="loadReports()"><option value="">Todos</option></select></div>
+        <div style="margin-left:auto;align-self:flex-end">
+          <button class="btn ghost sm" onclick="exportReportCsv()">⬇ Exportar resumen CSV</button>
+        </div>
+      </div>
+      <!-- tarjetas resumen -->
+      <div id="r_cards" class="rep-cards"></div>
+      <!-- gráficos -->
+      <div class="rep-grid">
+        <div class="rep-box"><h4>Movimientos por país</h4><div id="rc_country" class="rep-canvas"></div></div>
+        <div class="rep-box"><h4>Movimientos por banco</h4><div id="rc_bank" class="rep-canvas"></div></div>
+        <div class="rep-box"><h4>Estado de seguimiento</h4><div id="rc_tracking" class="rep-canvas"></div></div>
+        <div class="rep-box"><h4>Cash apps por estado</h4><div id="rc_castate" class="rep-canvas"></div></div>
+        <div class="rep-box rep-wide"><h4>Cash apps creados por día</h4><div id="rc_timeline" class="rep-canvas"></div></div>
+      </div>
+      <!-- tabla de productividad -->
+      <div class="rep-box" style="margin-top:16px">
+        <h4>Productividad por usuario</h4>
+        <table><thead><tr><th>Usuario</th><th class="amt">Cash apps creados</th><th class="amt">Procesados</th></tr></thead>
+          <tbody id="r_productivity"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== CASH APPLICATION ===================== -->
+  <div class="page" id="page-cashapp">
+    <div class="ca-toolbar">
+      <div class="ca-filters" id="ca_state_filters"></div>
+      <button class="btn role-client_finance" onclick="openCashAppForm()">+ Nuevo cash application</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th>#</th><th>Cuenta</th><th>Cliente</th><th>Proyecto</th>
+        <th class="amt">Monto</th><th class="amt">Σ Facturas</th><th class="amt">Σ Retenc.</th><th class="amt">Ajuste</th><th style="text-align:center">Adj.</th><th>Estado</th><th>Acciones</th>
+      </tr></thead>
+      <tbody id="ca_rows"><tr><td colspan="11" class="empty">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- ===================== SEGUIMIENTO ===================== -->
+  <div class="page" id="page-tracking">
+    <div class="cards" id="trk_cards" style="grid-template-columns:repeat(4,1fr)"></div>
+    <div class="chartbox">
+      <h3>Avance de identificación de movimientos</h3>
+      <div id="trk_bar"></div>
+    </div>
+    <div class="chartbox">
+      <h3>Cash applications por estado del flujo</h3>
+      <table>
+        <thead><tr><th>Estado</th><th class="amt">Cantidad</th></tr></thead>
+        <tbody id="trk_states"></tbody>
+      </table>
+    </div>
+    <div style="font-size:12px;color:var(--ink-soft);margin-top:6px">
+      Atajos: ver los movimientos
+      <span class="ev" onclick="showTab('search');setTimeout(()=>{if($('f_tracking'))$('f_tracking').value='none';doSearch();},100)">sin identificar</span> ·
+      <span class="ev" onclick="showTab('search');setTimeout(()=>{if($('f_tracking'))$('f_tracking').value='identified';doSearch();},100)">identificados</span>.
+    </div>
+  </div>
+
+  <!-- ===================== CUENTAS BANCARIAS ===================== -->
+  <div class="page" id="page-accounts">
+    <div class="panel">
+      <h2>Catálogo de cuentas bancarias <span class="note">— Bank Account es único; el resto son opcionales</span></h2>
+      <div id="acct_bulk"></div>
+      <div class="ca-toolbar" style="margin-bottom:12px">
+        <input id="acct_search" placeholder="filtrar cuentas…" oninput="renderAccounts()"
+               style="padding:7px 10px;border:1px solid var(--line);font-family:inherit;font-size:13px;width:240px">
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn ghost sm" onclick="manageFields()">Gestionar campos</button>
+          <button class="btn ghost sm" onclick="generateMissing()">Generar cuentas faltantes</button>
+          <button class="btn ghost sm" onclick="openImport()">Importar (Excel/CSV)</button>
+          <button class="btn sm" onclick="openAccountForm()">+ Nueva cuenta</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="accounts_table"><thead id="accounts_head"></thead>
+          <tbody id="accounts_body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== RETENCIONES ===================== -->
+  <div class="page" id="page-withholdings">
+    <div class="panel">
+      <h2>Catálogo de retenciones (Withholding) <span class="note">— se filtran por Business Unit en el cash app</span></h2>
+      <div id="wh_bulk"></div>
+      <div class="row-form" style="grid-template-columns:repeat(5,1fr);gap:8px">
+        <input id="wh_gl" placeholder="WH GL Account">
+        <input id="wh_alt" placeholder="WH Alt Account">
+        <input id="wh_desc" placeholder="WH Description">
+        <input id="wh_short" placeholder="WH Short Description">
+        <input id="wh_bu" placeholder="Business Unit">
+      </div>
+      <div style="margin-top:8px"><button class="btn sm" onclick="saveWithholding()">Guardar retención</button>
+        <span id="wh_editing" style="font-size:12px;color:var(--ink-soft);margin-left:10px"></span></div>
+      <div style="overflow-x:auto;margin-top:16px">
+        <table><thead><tr><th>GL Account</th><th>Alt Account</th><th>Description</th>
+          <th>Short Desc.</th><th>Business Unit</th><th></th></tr></thead>
+          <tbody id="wh_body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== BIBLIOTECA DE ARCHIVOS ===================== -->
+  <div class="page" id="page-files">
+    <div class="panel">
+      <h2>Biblioteca de archivos cargados <span class="note">— eliminar un archivo borra también sus movimientos</span></h2>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>Archivo</th><th>Banco</th><th class="amt">Movimientos</th>
+          <th class="amt">Duplicados</th><th>Estado</th><th>Cargado</th><th></th></tr></thead>
+          <tbody id="files_body"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== AUDITORÍA ===================== -->
+  <div class="page" id="page-audit">
+    <div class="panel">
+      <h2>Registro de auditoría <span class="note">— todos pueden ver; el historial no se puede editar</span></h2>
+      <div class="ca-toolbar" style="margin-bottom:12px">
+        <select id="audit_entity" onchange="loadAudit()" style="padding:6px 10px;border:1px solid var(--line);font-family:inherit;font-size:13px">
+          <option value="">Todas las entidades</option>
+          <option value="cash_app">Cash applications</option>
+          <option value="user">Usuarios</option>
+          <option value="bank_account">Cuentas bancarias</option>
+          <option value="withholding">Retenciones</option>
+          <option value="file">Archivos</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>Fecha/hora</th><th>Usuario</th><th>Entidad</th>
+          <th>ID</th><th>Acción</th><th>Detalle</th></tr></thead>
+          <tbody id="audit_body"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SOPORTE / TICKETS ===================== -->
+  <div class="page" id="page-tickets">
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <h2 style="margin:0">Soporte y solicitudes</h2>
+        <label style="font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:5px;margin-left:8px">
+          <input type="checkbox" id="tk_mine" onchange="loadTickets()" style="width:auto"> Solo los míos</label>
+        <button class="btn sm" style="margin-left:auto" onclick="newTicket()">+ Nueva solicitud</button>
+        <button class="btn ghost sm" onclick="toggleTicketView()" id="tk_viewbtn">Ver como lista</button>
+      </div>
+      <div id="tk_kanban" class="kanban"></div>
+      <div id="tk_list" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-admin">
+    <div class="admin-grid">
+      <div class="panel">
+        <h2>Usuarios <span class="note">— crea usuarios y asígnales cuentas/bancos/países</span></h2>
+        <div id="users_bulk"></div>
+        <div class="row-form">
+          <input id="nu_user" placeholder="usuario (login)">
+          <input id="nu_name" placeholder="nombre a mostrar">
+        </div>
+        <div class="row-form">
+          <input id="nu_pass" placeholder="contraseña" type="text">
+          <div></div>
+        </div>
+        <label style="font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft)">Roles</label>
+        <div id="nu_roles" style="display:flex;flex-wrap:wrap;gap:10px;margin:5px 0 10px">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" value="admin" style="width:auto"> Administrador</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" value="tesoreria" style="width:auto"> Tesorería</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" value="client_finance" style="width:auto"> Client Finance</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" value="r2r" style="width:auto"> R2R</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" value="o2c_india" style="width:auto"> O2C India</label>
+        </div>
+        <button class="btn sm" onclick="createUser()">Crear usuario</button>
+        <div id="userErr" style="color:var(--accent);font-size:12px;margin-top:8px"></div>
+        <div class="ulist" id="userList" style="margin-top:16px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Grupos de cuentas <span class="note">— para el dashboard</span></h2>
+        <div id="groups_bulk"></div>
+        <div class="row-form" style="grid-template-columns:1fr">
+          <input id="ng_name" placeholder="nombre del grupo (ej. Tesorería LATAM)">
+        </div>
+        <label style="font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-soft)">Cuentas (selecciona varias con Ctrl/Cmd)</label>
+        <select id="ng_accounts" multiple size="6" style="width:100%;padding:6px;border:1px solid var(--line);font-family:inherit;font-size:12px"></select>
+        <div style="margin-top:8px"><button class="btn sm" onclick="createGroup()">Guardar grupo</button></div>
+        <div class="ulist" id="groupList" style="margin-top:16px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Estados de seguimiento <span class="note">— para clasificar movimientos en la búsqueda</span></h2>
+        <div id="status_bulk"></div>
+        <div class="row-form" style="grid-template-columns:1fr 1fr">
+          <input id="ns_label" placeholder="nombre (ej. En disputa)">
+          <select id="ns_color" style="padding:6px;border:1px solid var(--line);font-family:inherit;font-size:12px">
+            <option value="draft">Gris</option>
+            <option value="approved">Verde</option>
+            <option value="review">Ámbar</option>
+            <option value="rejected">Rojo</option>
+            <option value="processed">Azul</option>
+          </select>
+        </div>
+        <div style="margin-top:8px"><button class="btn sm" onclick="createStatus()">Agregar estado</button></div>
+        <div class="ulist" id="statusList" style="margin-top:16px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>API de integración <span class="note">— claves para que sistemas externos consuman los cash apps</span></h2>
+        <div style="font-size:12px;color:var(--ink-soft);margin-bottom:10px">
+          Endpoints: <code>GET /api/v1/cash-apps?state=approved</code> y <code>GET /api/v1/cash-apps/{id}</code>.
+          Enviar la clave en el header <code>X-API-Key</code>.
+        </div>
+        <button class="btn sm" onclick="createApiKey()">Generar nueva API key</button>
+        <div class="ulist" id="apiKeyList" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <div class="bar"><b id="modalTitle">Evidencia</b><span onclick="closeModal()">✕</span></div>
+    <img id="modalImg" src="" alt="evidencia">
+  </div>
+</div>
+
+<div class="modal" id="formModal">
+  <div class="box" style="width:780px;max-width:94vw">
+    <div class="bar"><b id="formTitle">Formulario</b><span onclick="closeForm()">✕</span></div>
+    <div id="formBody" style="padding:18px"></div>
+  </div>
+</div>
+
+<script src="/static/ui.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/cashapp.js"></script>
+</body>
+</html>

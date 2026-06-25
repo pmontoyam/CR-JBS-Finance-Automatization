@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ingresar · Centro de Búsqueda Bancaria</title>
+<style>
+  :root{
+    --paper:#f6f4ef; --ink:#1a1714; --ink-soft:#5c544b; --line:#d9d3c7;
+    --accent:#b8232f; --panel:#fffdf8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100vh}
+  .card{background:var(--panel);border:2px solid var(--ink);width:360px;padding:34px}
+  .mark{font-weight:800;color:var(--accent);font-size:22px;letter-spacing:-0.5px}
+  h1{font-size:16px;margin:4px 0 22px;font-weight:600}
+  label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;
+    color:var(--ink-soft);margin:14px 0 4px}
+  input{width:100%;padding:9px 10px;border:1px solid var(--line);background:#fff;
+    font-size:14px;font-family:inherit;color:var(--ink)}
+  input:focus{outline:none;border-color:var(--accent)}
+  button{width:100%;margin-top:22px;padding:11px;background:var(--ink);color:#fff;
+    border:none;font-size:14px;cursor:pointer;letter-spacing:0.3px;font-family:inherit}
+  button:hover{opacity:.9}
+  .err{color:var(--accent);font-size:13px;margin-top:14px;min-height:18px}
+  .hint{color:var(--ink-soft);font-size:11px;margin-top:18px;text-align:center}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">JLL</div>
+    <h1>Centro de Búsqueda Bancaria</h1>
+    <label>Usuario</label>
+    <input id="username" autofocus autocomplete="username">
+    <label>Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button onclick="doLogin()">Ingresar</button>
+    <div class="err" id="err"></div>
+    <div class="hint">Acceso restringido. Cada usuario ve sus cuentas asignadas.</div>
+  </div>
+<script>
+const $ = id => document.getElementById(id);
+async function doLogin(){
+  $('err').textContent = '';
+  const fd = new FormData();
+  fd.append('username', $('username').value);
+  fd.append('password', $('password').value);
+  const r = await fetch('/api/login', {method:'POST', body:fd});
+  if(r.ok){ window.location = '/'; }
+  else { const d = await r.json(); $('err').textContent = d.error || 'Error al ingresar'; }
+}
+$('password').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+$('username').addEventListener('keydown', e => { if(e.key==='Enter') $('password').focus(); });
+</script>
+</body>
+</html>
